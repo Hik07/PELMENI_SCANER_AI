@@ -1,0 +1,62 @@
+name: Build Pelmeni Scanner
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+
+    - name: Install system deps (Linux only)
+      if: runner.os == 'Linux'
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y python3-tk
+
+    - name: Install Python dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
+        pip install opencv-python numpy Pillow pyinstaller
+
+    - name: Build train.py
+      run: |
+        pyinstaller --onedir --collect-all torch --collect-all torchvision --name pelmeni_train train.py
+
+    - name: Build scanner
+      run: |
+        pyinstaller --onedir --collect-all torch --collect-all torchvision --name pelmeni_scanner pelmeni_scaner_server.py
+
+    - name: Zip results (Linux)
+      if: runner.os == 'Linux'
+      run: |
+        cd dist && zip -r ../pelmeni_linux.zip . && cd ..
+
+    - name: Zip results (Windows)
+      if: runner.os == 'Windows'
+      run: |
+        Compress-Archive -Path dist/* -DestinationPath pelmeni_windows.zip
+
+    - name: Upload artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: pelmeni-${{ matrix.os }}
+        path: |
+          pelmeni_linux.zip
+          pelmeni_windows.zip
+        if-no-files-found: ignore
