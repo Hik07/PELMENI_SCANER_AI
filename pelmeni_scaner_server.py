@@ -19,11 +19,13 @@ MODEL_PATH = "pelmeni_model.pth"
 
 CLASS_NAMES = ['кипящая_вода','кипящие_пельмени','нейтральная_сцена']
 
-CONFIDENCE_THRESHOLD = 0.80
+CONFIDENCE_THRESHOLD = 0.70
 
 IMAGE_SIZE = 224
 
-CHECK_EVERY_N_FRAMES = 15
+pelmeni_confirmed_count = 0
+
+CHECK_EVERY_N_FRAMES = 10
 
 TIMER_MNIUTES = 8
 
@@ -186,7 +188,12 @@ knopka = tk.Button(right_panel, text="НАЧАТЬ СКАНИРОВАНИЕ ПЕ
 knopka.pack(padx=10, pady=10)
 
 def tick():
-    global frame_counter, current_state, timer_start, last_timer_print_time, wait_until, cap
+    global frame_counter, current_state, timer_start, last_timer_print_time, wait_until, cap, pelmeni_confirmed_count
+    ret, frame = cap.read()
+
+    class_name = None
+    confidence = 0.0
+    
     ret, frame = cap.read()
 
     if not ret or frame is None:
@@ -203,16 +210,39 @@ def tick():
         display_label = "ЧЁРНЫЙ ЭКРАН ИЛИ НЕТ СИГНАЛА Я ХЗ"
         
 
+    if current_state == State_Wath_Varka:
+        elapsed = time.time() - timer_start
+        remaining = (TIMER_MNIUTES * 60) - elapsed
+        if remaining <= 0:
+            print("ПЕЛЬМЕНИ ГОТОВЫ")
+            current_state = State_Gotovo
+            status_var.set("ПЕЛЬМЕНИ ГОТОВЫ")
+        else:
+            now = time.time()
+            if now - last_timer_print_time >= 1:
+                mins_left = int(remaining // 60)
+                secs_left = int(remaining % 60)
+                print(f"Осталось: {mins_left} мин, {secs_left} сек")
+                last_timer_print_time = now
+            status_var.set(f"Ещё нужно варить: {int(remaining // 60)}:{int(remaining % 60):02d}")
+    
+    elif current_state == State_Gotovo:
+        status_var.set("ПЕЛЬМЕНИ ГОТОВЫ")
+
     if not black:
         frame_counter += 1
         if frame_counter % CHECK_EVERY_N_FRAMES == 0 and current_state != State_Gotovo:
+            class_name = None
+            confidence = 0.0
             class_name, confidence = predict(frame)
 
             if confidence >= CONFIDENCE_THRESHOLD:
-                status_var.set(f"Вижу: {class_name} | Уверенность: {confidence:.0%}")
+                if current_state != State_Wath_Varka:
+                    status_var.set(f"Вижу: {class_name} | Уверенность: {confidence:.0%}")
                 print(f"Вижу: {class_name} | Уверенность: {confidence:.0%}")
             else:
-                status_var.set(f"Сомнение: {class_name} | Уверенность: {confidence:.0%} (ниже порога {CONFIDENCE_THRESHOLD})")
+                if current_state != State_Wath_Varka:
+                    status_var.set(f"Сомнение: {class_name} | Уверенность: {confidence:.0%} (ниже порога {CONFIDENCE_THRESHOLD})")
                 print(f"Сомнение: {class_name} | Уверенность: {confidence:.0%} (ниже порога {CONFIDENCE_THRESHOLD})")
 
             if current_state == State_Wath_Water:
@@ -220,39 +250,25 @@ def tick():
                     print("\nВОДА ЗАКИПЕЛА\n")
                     current_state = State_Wath_Pelmeni
                     wait_until = time.time() + 75
-
+            
             elif current_state == State_Wath_Pelmeni:
-                if time.time() >= wait_until \
-                    and class_name == 'кипящие_пельмени' and  confidence >= CONFIDENCE_THRESHOLD:
-                    print("ПИЛЬМЕНИ КИПЯТ НАХУЙ")
-                    timer_start = time.time()
-                    current_state = State_Wath_Varka
+                if time.time() >= wait_until and class_name == 'кипящие_пельмени' and confidence >= 0.90:
+                    pelmeni_confirmed_count += 1 
+                    print(f"Подтверждение: {pelmeni_confirmed_count}/25")
+                    if pelmeni_confirmed_count >= 25:
+                        print("ПИЛЬМЕНИ КИПЯТ НАХУЙ")
+                        timer_start = time.time()
+                        current_state = State_Wath_Varka
+                        pelmeni_confirmed_count = 0
 
-            elif current_state == State_Wath_Varka:
-                elapsed = time.time() - timer_start
-                remaining = (TIMER_MNIUTES * 60) - elapsed
-                if remaining <= 0:
-                        print("ПЕЛЬМЕНИ ГОТОВЫ")
-                        current_state = State_Gotovo
-                else:
-                    now = time.time()
-                    if now - last_timer_print_time >= 60:
-                        mins_left = int(remaining // 60)
-                        secs_left = int(remaining % 60)
-                        print(f"Осталось: {mins_left} мин, {secs_left} сек")
-                        last_timer_print_time = now
-                        mins_left = int(remaining // 60)
-                        secs_left = int(remaining % 60)
-                        status_var.set(f"Ещё нужно варить: {int(remaining // 60)}:{int(remaining % 60):02d}")
-
-            elif current_state == State_Gotovo: 
-                 status_var.set("ПЕЛЬМЕНИ ГОТОВЫ!")
-
-    rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-    photo = ImageTk.PhotoImage(Image.fromarray(rgb))
-    canvas.delete("cam")
-    canvas.create_image(0,0, anchor="nw", image=photo, tags="cam")
-    canvas.photo = photo
+            
+    
+    if frame is not None:
+        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        photo = ImageTk.PhotoImage(Image.fromarray(rgb))
+        canvas.delete("cam")
+        canvas.create_image(0, 0, anchor="nw", image=photo, tags="cam")
+        canvas.photo = photo
 
     root.after(33, tick)
     
