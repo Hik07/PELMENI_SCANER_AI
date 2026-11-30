@@ -6,13 +6,13 @@
 
 ---
 
-## 📥 Скачивание и установка
+##  Скачивание и установка
 
 ### Шаг 1: Скачай архив с моделью
 
 Все файлы проекта (веса нейросети, исходный код, собранные исполняемые файлы) находятся в репозитории HuggingFace (исходный код находиться здесь):
 
-**🔗 [Скачать с HuggingFace](https://huggingface.co/HiKYT/PELMENI_SCANER_AI/tree/main)**
+** [Скачать с HuggingFace](https://huggingface.co/HiKYT/PELMENI_SCANER_AI/tree/main)**
 
 Скачай файлы:
 - `Linux.zip` — Для Linux
