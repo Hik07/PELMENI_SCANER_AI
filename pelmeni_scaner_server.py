@@ -100,7 +100,7 @@ frame_counter = 0
 print("\n Слежу за водой\n")
 
 root = tk.Tk()
-root.title("Pelmeni Scaner-AI ver1.048597 BETA")
+root.title("Pelmeni Scaner-AI ver0.571046 RELEASE")
 root.geometry("1040x620")
 
 canvas = tk.Canvas(root, width=640, height=480, bg="white")
@@ -259,7 +259,7 @@ def tick():
                         print("ПИЛЬМЕНИ КИПЯТ НАХУЙ")
                         timer_start = time.time()
                         current_state = State_Wath_Varka
-                        pelmeni_confirmed_count = 0
+                        pelmeni_confirmed_count = 0  # Сброс после запуска
 
             
     
